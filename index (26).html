@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Quote Generator</title>
+  <style>
+    :root{
+      --bg: #0f172a;        /* slate-900 */
+      --card: #111827dd;    /* gray-900 w/ alpha */
+      --text: #e5e7eb;      /* gray-200 */
+      --accent: #22d3ee;    /* cyan-400 */
+      --muted: #9ca3af;     /* gray-400 */
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+    }
+    body.light{
+      --bg:#f7fafc;
+      --card:#ffffffee;
+      --text:#1f2937;
+      --accent:#2563eb;
+      --muted:#6b7280;
+      --shadow: 0 10px 30px rgba(0,0,0,.1);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; min-height:100vh; display:grid; place-items:center;
+      background: radial-gradient(1200px 600px at 70% -10%, rgba(255,255,255,.08), transparent 50%),
+                  linear-gradient(135deg, var(--bg), #030712);
+      color:var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      transition: background .5s ease, color .3s ease;
+      padding: 24px;
+    }
+    .wrap{
+      width:min(820px, 100%);
+      display:grid; gap:16px; justify-items:center;
+    }
+    h1{font-size:clamp(24px, 4vw, 36px); letter-spacing:.3px; margin:0; opacity:.9}
+    .card{
+      width:100%;
+      background:var(--card);
+      border:1px solid rgba(255,255,255,.06);
+      border-radius:18px; padding:28px 24px;
+      box-shadow:var(--shadow);
+      position:relative; overflow:hidden;
+    }
+    .quote{
+      font-size:clamp(18px, 2.6vw, 26px);
+      line-height:1.5; margin:0 0 14px; opacity:0; transform:translateY(6px);
+      transition: opacity .35s ease, transform .35s ease;
+    }
+    .quote.show{opacity:1; transform:translateY(0)}
+    .author{color:var(--muted); font-size:clamp(14px, 2vw, 16px)}
+    .row{display:flex; gap:10px; flex-wrap:wrap; margin-top:18px}
+    button{
+      padding:10px 14px; border-radius:10px; border:1px solid rgba(255,255,255,.12);
+      background:transparent; color:var(--text); cursor:pointer; font-weight:600;
+      transition: transform .15s ease, border-color .2s ease, background .3s ease;
+      backdrop-filter: blur(6px);
+    }
+    button:hover{ transform: translateY(-2px); border-color: var(--accent) }
+    .primary{
+      background: linear-gradient(135deg, var(--accent), rgba(255,255,255,.15));
+      color:#0b1020; border:none;
+    }
+    .icon{font-size:18px; margin-right:6px}
+    .topbar{
+      width:100%; display:flex; justify-content:space-between; align-items:center; gap:10px
+    }
+    .badge{
+      font-size:12px; color:var(--muted);
+      border:1px dashed rgba(255,255,255,.15); padding:6px 10px; border-radius:999px;
+    }
+    .toggle{
+      display:flex; align-items:center; gap:10px
+    }
+    .switch{
+      width:52px; height:28px; background:#1f2937; border-radius:999px; position:relative; border:1px solid rgba(255,255,255,.12)
+    }
+    .switch::after{
+      content:""; position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%;
+      background:#fff; transition: left .25s ease, background .25s ease
+    }
+    body.light .switch{ background:#e5e7eb }
+    body.light .switch::after{ background:#111827; left:27px }
+    .loader{
+      position:absolute; inset:0; display:grid; place-items:center; background:transparent; pointer-events:none;
+      opacity:0; transition:opacity .25s ease
+    }
+    .loading .loader{ opacity:1 }
+    .spinner{
+      width:26px; height:26px; border-radius:50%;
+      border:3px solid rgba(255,255,255,.2);
+      border-top-color: var(--accent);
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin{ to{ transform: rotate(360deg) } }
+    .toast{
+      position:fixed; bottom:20px; left:50%; transform:translateX(-50%) translateY(10px);
+      background: #111827ee; color:#e5e7eb; border:1px solid rgba(255,255,255,.1);
+      padding:10px 14px; border-radius:10px; box-shadow:var(--shadow);
+      opacity:0; transition:opacity .25s ease, transform .25s ease
+    }
+    .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+    .muted{ color:var(--muted) }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <span class="badge">✨ Random Quote Generator</span>
+      <div class="toggle">
+        <span class="muted">Dark / Light</span>
+        <div id="themeSwitch" class="switch" role="button" aria-label="Toggle theme"></div>
+      </div>
+    </div>
+
+    <h1>Fuel your day with a line of wisdom</h1>
+
+    <div id="card" class="card">
+      <div id="loader" class="loader"><div class="spinner"></div></div>
+
+      <p id="quote" class="quote">Click “New Quote” to begin…</p>
+      <p id="author" class="author">—</p>
+
+      <div class="row">
+        <button id="newBtn" class="primary"><span class="icon">🎲</span>New Quote</button>
+        <button id="copyBtn"><span class="icon">📋</span>Copy</button>
+        <button id="tweetBtn"><span class="icon">🐦</span>Tweet</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast">Copied!</div>
+
+  <script>
+    const el = {
+      body: document.body,
+      card: document.getElementById('card'),
+      quote: document.getElementById('quote'),
+      author: document.getElementById('author'),
+      newBtn: document.getElementById('newBtn'),
+      copyBtn: document.getElementById('copyBtn'),
+      tweetBtn: document.getElementById('tweetBtn'),
+      loader: document.getElementById('loader'),
+      toast: document.getElementById('toast'),
+      themeSwitch: document.getElementById('themeSwitch')
+    };
+
+    const LOCAL_QUOTES = [
+      {content:"The secret of getting ahead is getting started.", author:"Mark Twain"},
+      {content:"What you do today can improve all your tomorrows.", author:"Ralph Marston"},
+      {content:"It always seems impossible until it’s done.", author:"Nelson Mandela"},
+      {content:"If you can dream it, you can do it.", author:"Walt Disney"},
+      {content:"Make it work, make it right, make it fast.", author:"Kent Beck"},
+    ];
+
+    function showLoader(show){
+      el.card.classList.toggle('loading', show);
+    }
+
+    function animateIn(){
+      el.quote.classList.remove('show');
+      // force reflow
+      void el.quote.offsetWidth;
+      el.quote.classList.add('show');
+    }
+
+    async function fetchQuote(){
+      showLoader(true);
+      try{
+        // Try public API first
+        const res = await fetch('https://api.quotable.io/random', {cache:'no-store'});
+        if(!res.ok) throw new Error('Network');
+        const data = await res.json();
+        return { text: data.content, author: data.author || "Unknown" };
+      }catch(_){
+        // Fallback to local quotes
+        const q = LOCAL_QUOTES[Math.floor(Math.random()*LOCAL_QUOTES.length)];
+        return { text: q.content, author: q.author };
+      }finally{
+        setTimeout(()=>showLoader(false), 250);
+      }
+    }
+
+    async function setQuote(){
+      const { text, author } = await fetchQuote();
+      el.quote.textContent = `“${text}”`;
+      el.author.textContent = `— ${author}`;
+      animateIn();
+    }
+
+    function copyToClipboard(){
+      const txt = `${el.quote.textContent} ${el.author.textContent}`;
+      navigator.clipboard.writeText(txt).then(()=>toast('Copied to clipboard!'));
+    }
+
+    function tweetQuote(){
+      const txt = `${el.quote.textContent} ${el.author.textContent}`;
+      const url = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(txt);
+      window.open(url, '_blank','noopener');
+    }
+
+    function toast(msg){
+      el.toast.textContent = msg;
+      el.toast.classList.add('show');
+      setTimeout(()=> el.toast.classList.remove('show'), 1400);
+    }
+
+    // Theme
+    const savedTheme = localStorage.getItem('theme');
+    if(savedTheme === 'light') document.body.classList.add('light');
+    el.themeSwitch.addEventListener('click', ()=>{
+      document.body.classList.toggle('light');
+      localStorage.setItem('theme', document.body.classList.contains('light') ? 'light' : 'dark');
+    });
+
+    // Events
+    el.newBtn.addEventListener('click', setQuote);
+    el.copyBtn.addEventListener('click', copyToClipboard);
+    el.tweetBtn.addEventListener('click', tweetQuote);
+
+    // First quote auto-load
+    setQuote();
+  </script>
+</body>
+</html>
